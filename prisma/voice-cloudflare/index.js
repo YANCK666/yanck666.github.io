@@ -8,10 +8,10 @@ export class PrismaVoiceRoom {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("PRISMA voice room is ready", { status: 200 });
     }
+    if (!requestedRoom) return new Response("Missing room parameter", { status: 400 });
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    if (!requestedRoom) return new Response("Missing room parameter", { status: 400 });
     server.serializeAttachment({ requestedRoom });
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
