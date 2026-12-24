@@ -53,6 +53,9 @@ test("keeps presence and signaling isolated by room", () => {
   assert.equal(ana.take("peer-joined")[0].name, "Bia");
   assert.equal(caio.take("peer-joined").length, 0);
 
+  room.webSocketMessage(ana, JSON.stringify({ type: "signal", to: bia.deserializeAttachment().id, data: { candidate: { candidate: "local-test" } } }));
+  assert.equal(bia.take("signal").length, 1);
+
   room.webSocketMessage(ana, JSON.stringify({
     type: "signal",
     to: caio.deserializeAttachment().id,
