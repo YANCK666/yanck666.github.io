@@ -7,14 +7,15 @@ Protótipo inicial de uma ferramenta audiovisual independente.
 - Compartilhamento de tela pelo navegador (Screen Capture API / getDisplayMedia).
 - Gravação da captura em WebM usando MediaRecorder, com download local.
 - Abertura e pré-visualização local de vídeos.
-- Área visual reservada para o editor; edição avançada e exportação editada ainda não implementadas.
+- Editor local com seleção de início/fim, pré-visualização do trecho e exportação do trecho em WebM em tempo real (navegadores compatíveis com `HTMLMediaElement.captureStream` e `MediaRecorder`).
+- Sala de voz WebRTC preparada, mas depende de publicar o servidor de sinalização e configurar `voice-config.js`.
 
 ## Testar
 Abra `index.html` por uma origem segura (HTTPS ou localhost), em um navegador compatível como Chrome ou Edge. O compartilhamento de tela normalmente não funciona ao abrir o arquivo diretamente via `file://`.
 
 ## Próximas etapas
-1. Implementar editor real com linha do tempo, cortes e exportação.
-2. Adicionar seleção de fontes de áudio e controles de gravação.
+1. Hospedar e conectar o servidor de sinalização da sala de voz; adicionar autenticação e TURN antes de uso privado/estável.
+2. Evoluir o editor com timeline visual, múltiplas faixas, cortes não destrutivos e controles de áudio.
 3. Empacotar como aplicativo Windows (Tauri) se essa continuar sendo a plataforma desejada.
 
 ## Privacidade
