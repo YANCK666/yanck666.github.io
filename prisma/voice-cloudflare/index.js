@@ -97,7 +97,8 @@ export default {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("PRISMA voice signaling service. Use WebSocket at /", { status: 200 });
     }
-    const room = String(url.searchParams.get("room") || "prisma").trim().slice(0, 48);
+    const room = String(url.searchParams.get("room") || "").trim().slice(0, 48);
+    if (!room) return new Response("Missing room parameter", { status: 400 });
     const id = env.PRISMA_VOICE_ROOMS.idFromName(room);
     return env.PRISMA_VOICE_ROOMS.get(id).fetch(request);
   }
