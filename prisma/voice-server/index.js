@@ -1,7 +1,17 @@
+const http = require('node:http');
 const { WebSocketServer } = require('ws');
 const { randomUUID } = require('node:crypto');
+
 const port = Number(process.env.PORT || 8787);
-const wss = new WebSocketServer({ port });
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ service: 'prisma-voice', status: 'ok' }));
+  }
+  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.end('PRISMA voice signaling service');
+});
+const wss = new WebSocketServer({ server });
 const rooms = new Map();
 const clients = new Map();
 const MAX_ROOM_SIZE = 8;
@@ -67,4 +77,4 @@ wss.on('connection', ws => {
   ws.on('close', () => { if (clientId) leave(clientId); });
   ws.on('error', () => { if (clientId) leave(clientId); });
 });
-console.log(`PRISMA signaling server listening on :${port}`);
+server.listen(port, '0.0.0.0', () => console.log(`PRISMA signaling server listening on :${port}`));
