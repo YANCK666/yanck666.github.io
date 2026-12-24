@@ -11,6 +11,8 @@ export class PrismaVoiceRoom {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
+    if (!requestedRoom) return new Response("Missing room parameter", { status: 400 });
+    server.serializeAttachment({ requestedRoom });
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -32,7 +34,7 @@ export class PrismaVoiceRoom {
       const room = String(msg.room || "").trim().slice(0, 48);
       const name = String(msg.name || "").trim().slice(0, 32);
       if (!room || !name) return this.send(ws, { type: "error", message: "Nome e sala são obrigatórios." });
-      if (!requestedRoom || room !== requestedRoom) return this.send(ws, { type: "error", message: "A sala solicitada não corresponde à conexão." });
+      if (!self.requestedRoom || room !== self.requestedRoom) return this.send(ws, { type: "error", message: "A sala solicitada não corresponde à conexão." });
 
       const members = sockets.filter(socket => {
         const data = socket.deserializeAttachment() || {};
@@ -44,7 +46,7 @@ export class PrismaVoiceRoom {
         const data = socket.deserializeAttachment() || {};
         return { id: data.id, name: data.name, muted: !!data.muted };
       });
-      self = { id: crypto.randomUUID(), name, muted: false, room };
+      self = { id: crypto.randomUUID(), name, muted: false, room, requestedRoom: self.requestedRoom };
       ws.serializeAttachment(self);
       this.send(ws, { type: "joined", id: self.id, peers });
       for (const socket of members) this.send(socket, { type: "peer-joined", id: self.id, name, muted: false });
