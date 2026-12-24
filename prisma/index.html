@@ -82,11 +82,11 @@ $('trimStart').addEventListener('input',editValidate);$('trimEnd').addEventListe
 
 /* PRISMA voice room — WebRTC mesh with external WebSocket signaling */
 const voiceConfig=window.PRISMA_VOICE_CONFIG||{};
-if(!voiceConfig.signalingUrl){$('voiceBadge').textContent='SERVIÇO PENDENTE';voiceSetStatus('Servidor de voz ainda não configurado. Você não está online; publique o serviço e configure voice-config.js para ativar a sala.');voiceList.innerHTML='<div class="hint">Sala indisponível até a conexão com o servidor de voz.</div>';}
 let voiceSocket=null,localMic=null,voiceMuted=false,voiceId=null;
 const voicePeers=new Map(),voicePendingIce=new Map(),voiceAudioEls=new Map(),voiceRoster=new Map();
 const voiceStatus=$('voiceStatus'),voiceList=$('participants');
 function voiceSetStatus(t){voiceStatus.textContent=t;}
+if(!voiceConfig.signalingUrl){$('voiceBadge').textContent='SERVIÇO PENDENTE';voiceSetStatus('Servidor de voz ainda não configurado. Você não está online; publique o serviço e configure voice-config.js para ativar a sala.');voiceList.innerHTML='<div class="hint">Sala indisponível até a conexão com o servidor de voz.</div>';}
 function voiceRender(extra=[]){
  const rows=[...(voiceId?[{id:voiceId,name:$('displayName').value.trim()||'Você',self:true,muted:voiceMuted}]:[]),...Array.from(voiceRoster.values())];
  voiceList.innerHTML='';
