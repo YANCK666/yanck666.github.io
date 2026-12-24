@@ -4,6 +4,7 @@ export class PrismaVoiceRoom {
   }
 
   async fetch(request) {
+    const requestedRoom = String(new URL(request.url).searchParams.get("room") || "").trim().slice(0, 48);
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("PRISMA voice room is ready", { status: 200 });
     }
@@ -31,10 +32,11 @@ export class PrismaVoiceRoom {
       const room = String(msg.room || "").trim().slice(0, 48);
       const name = String(msg.name || "").trim().slice(0, 32);
       if (!room || !name) return this.send(ws, { type: "error", message: "Nome e sala são obrigatórios." });
+      if (!requestedRoom || room !== requestedRoom) return this.send(ws, { type: "error", message: "A sala solicitada não corresponde à conexão." });
 
       const members = sockets.filter(socket => {
         const data = socket.deserializeAttachment() || {};
-        return !!data.id;
+        return !!data.id && data.room === room;
       });
       if (members.length >= 8) return this.send(ws, { type: "error", message: "Sala cheia. O limite atual é 8 participantes." });
 
@@ -42,7 +44,7 @@ export class PrismaVoiceRoom {
         const data = socket.deserializeAttachment() || {};
         return { id: data.id, name: data.name, muted: !!data.muted };
       });
-      self = { id: crypto.randomUUID(), name, muted: false };
+      self = { id: crypto.randomUUID(), name, muted: false, room };
       ws.serializeAttachment(self);
       this.send(ws, { type: "joined", id: self.id, peers });
       for (const socket of members) this.send(socket, { type: "peer-joined", id: self.id, name, muted: false });
@@ -53,13 +55,14 @@ export class PrismaVoiceRoom {
 
     if (msg.type === "signal") {
       const targetId = String(msg.to || "");
-      const target = sockets.find(socket => (socket.deserializeAttachment() || {}).id === targetId);
+      const target = sockets.find(socket => { const data = socket.deserializeAttachment() || {}; return data.id === targetId && data.room === self.room; });
       if (target) this.send(target, { type: "signal", from: self.id, name: self.name, data: msg.data });
     } else if (msg.type === "presence") {
       self.muted = !!msg.muted;
       ws.serializeAttachment(self);
       for (const socket of sockets) {
-        if (socket !== ws && (socket.deserializeAttachment() || {}).id) {
+        const data = socket.deserializeAttachment() || {};
+        if (socket !== ws && data.id && data.room === self.room) {
           this.send(socket, { type: "presence", id: self.id, name: self.name, muted: self.muted });
         }
       }
@@ -73,7 +76,8 @@ export class PrismaVoiceRoom {
     if (!self.id) return;
     ws.serializeAttachment({});
     for (const socket of this.ctx.getWebSockets()) {
-      if (socket !== ws) this.send(socket, { type: "peer-left", id: self.id, name: self.name });
+      const data = socket.deserializeAttachment() || {};
+      if (socket !== ws && data.id && data.room === self.room) this.send(socket, { type: "peer-left", id: self.id, name: self.name });
     }
     try { ws.close(1000, "left"); } catch {}
   }
