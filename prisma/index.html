@@ -19,6 +19,11 @@ main{max-width:1200px;margin:auto;padding:38px 24px 70px}.intro{display:flex;jus
 .timeline{margin-top:14px;padding:14px;background:#111117;border:1px solid var(--line);border-radius:10px}.track{height:12px;background:linear-gradient(90deg,#7458b7,#b69aff);border-radius:5px;margin:12px 0 5px;opacity:.75}
 footer{text-align:center;color:#777482;font-size:12px;margin-top:30px}
 @media(max-width:800px){.workspace{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}header{padding:0 18px}}
+
+/* Voice room */
+.voice-card{margin-top:18px}.voice-controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.voice-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.voice-fields input{width:100%;min-width:0;background:#111117;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:11px;font:inherit}.voice-state{font-size:12px;color:var(--muted);margin-top:10px}.people{display:grid;gap:8px;margin-top:13px}.person{display:flex;align-items:center;gap:10px;padding:10px;background:#111117;border:1px solid var(--line);border-radius:10px}.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#3a2b57;color:#e5d8ff;font-weight:800}.person-info{flex:1;min-width:0}.person-info b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.person-info small{color:var(--muted);font-size:11px}.person-state{font-size:11px;color:var(--green)}button.danger{border-color:#a34455;color:#ff9baa}button.muted{background:#492c36;border-color:#a34455;color:#ffb2bd}
+@media(max-width:520px){.voice-fields{grid-template-columns:1fr}}
+
 </style></head>
 <body>
 <header><div class="brand"><span class="mark"></span> PRISMA</div><div class="tag">CAPTURE · CREATE · SHARE</div></header>
@@ -37,6 +42,15 @@ footer{text-align:center;color:#777482;font-size:12px;margin-top:30px}
 </div></section>
 <section class="card"><div class="cardhead"><strong>03 / Abrir vídeo para edição</strong></div><div class="cardbody"><label class="drop filelabel" for="videoFile">＋ Escolher um vídeo do computador<input id="videoFile" type="file" accept="video/*"></label><video id="editPreview" controls></video><div id="fileInfo" class="hint">O arquivo permanece no seu dispositivo.</div><div class="timeline"><span class="tag">LINHA DO TEMPO · PRÉVIA</span><div class="track"></div><span class="hint">Controles de corte e exportação serão adicionados na etapa do editor.</span></div></div></section>
 </aside></div>
+
+<section class="card voice-card"><div class="cardhead"><strong>04 / Sala de voz</strong><span class="tag" id="voiceBadge">DESCONECTADO</span></div><div class="cardbody">
+<p>Entre em uma sala para conversar por voz com os demais participantes. O microfone fica sob seu controle.</p>
+<div class="voice-fields"><input id="displayName" maxlength="32" placeholder="Seu nome" autocomplete="name"><input id="roomName" maxlength="48" placeholder="Nome da sala" value="sala-prisma"></div>
+<div class="voice-controls"><button class="primary" id="joinVoiceBtn">Entrar na sala</button><button id="muteVoiceBtn" disabled>🎙 Mutar microfone</button><button class="danger" id="leaveVoiceBtn" disabled>Sair da sala</button></div>
+<div class="voice-state" id="voiceStatus">Aguardando conexão com o serviço de voz.</div>
+<div class="people" id="participants"><div class="hint">Nenhum participante conectado.</div></div>
+</div></section>
+
 <footer>PRISMA · Protótipo inicial · Processamento local no navegador</footer>
 </main>
 <script>
@@ -54,4 +68,65 @@ function startRecording(){if(!stream)return;chunks=[];let mime=['video/webm;code
 function stopRecording(){if(recorder&&recorder.state==='recording')recorder.stop();clearInterval(tick);$('recDot').classList.remove('on');$('recState').textContent='Gravação parada';$('timer').textContent='00:00';$('recordBtn').disabled=!stream;$('stopRecordBtn').disabled=true;}
 $('shareBtn').addEventListener('click',startShare);$('stopShareBtn').addEventListener('click',stopShare);$('recordBtn').addEventListener('click',startRecording);$('stopRecordBtn').addEventListener('click',stopRecording);
 $('videoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const v=$('editPreview');if(v.dataset.url)URL.revokeObjectURL(v.dataset.url);const url=URL.createObjectURL(f);v.dataset.url=url;v.src=url;v.style.display='block';$('fileInfo').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' MB · arquivo local';});
+
+/* PRISMA voice room — WebRTC mesh with external WebSocket signaling */
+const voiceConfig=window.PRISMA_VOICE_CONFIG||{};
+let voiceSocket=null,localMic=null,voiceMuted=false,voiceId=null;
+const voicePeers=new Map(),voicePendingIce=new Map(),voiceAudioEls=new Map();
+const voiceStatus=$('voiceStatus'),voiceList=$('participants');
+function voiceSetStatus(t){voiceStatus.textContent=t;}
+function voiceRender(extra=[]){
+ const rows=[{id:voiceId,name:$('displayName').value.trim()||'Você',self:true,muted:voiceMuted},...extra];
+ voiceList.innerHTML='';
+ rows.forEach(p=>{const el=document.createElement('div');el.className='person';const avatar=document.createElement('span');avatar.className='avatar';avatar.textContent=(p.name||'?').slice(0,1).toUpperCase();const info=document.createElement('div');info.className='person-info';const name=document.createElement('b');name.textContent=(p.name||'Participante')+(p.self?' (você)':'');const state=document.createElement('small');state.textContent=p.muted?'Microfone mutado':'Microfone ativo';info.append(name,state);const badge=document.createElement('span');badge.className='person-state';badge.textContent=p.muted?'◌ MUDO':'● VOZ';el.append(avatar,info,badge);voiceList.append(el);});
+ if(!rows.length)voiceList.innerHTML='<div class="hint">Nenhum participante conectado.</div>';
+}
+function voiceSend(data){if(voiceSocket&&voiceSocket.readyState===WebSocket.OPEN)voiceSocket.send(JSON.stringify(data));}
+function voicePc(peer){
+ if(voicePeers.has(peer.id))return voicePeers.get(peer.id).pc;
+ const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ localMic.getTracks().forEach(t=>pc.addTrack(t,localMic));
+ pc.onicecandidate=e=>{if(e.candidate)voiceSend({type:'signal',to:peer.id,data:{candidate:e.candidate}});};
+ pc.ontrack=e=>{let audio=voiceAudioEls.get(peer.id);if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.style.display='none';document.body.append(audio);voiceAudioEls.set(peer.id,audio);}audio.srcObject=e.streams[0];audio.play().catch(()=>voiceSetStatus('Clique na página para permitir a reprodução do áudio recebido.'));};
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))voiceDropPeer(peer.id,false);};
+ voicePeers.set(peer.id,{pc,name:peer.name||'Participante',muted:!!peer.muted});
+ return pc;
+}
+async function voiceOffer(peer){const pc=voicePc(peer);const offer=await pc.createOffer();await pc.setLocalDescription(offer);voiceSend({type:'signal',to:peer.id,data:{description:pc.localDescription}});}
+async function voiceSignal(from,data,name){
+ const peer={id:from,name:name||'Participante'};const pc=voicePc(peer);
+ try{
+  if(data.description){await pc.setRemoteDescription(data.description);const pending=voicePendingIce.get(from)||[];for(const c of pending)await pc.addIceCandidate(c);voicePendingIce.delete(from);
+   if(data.description.type==='offer'){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);voiceSend({type:'signal',to:from,data:{description:pc.localDescription}});}
+  }else if(data.candidate){if(pc.remoteDescription)await pc.addIceCandidate(data.candidate);else{const q=voicePendingIce.get(from)||[];q.push(data.candidate);voicePendingIce.set(from,q);}}
+ }catch(err){console.error('PRISMA voice signaling',err);}
+}
+function voiceDropPeer(id,notify=true){const item=voicePeers.get(id);if(item){item.pc.close();voicePeers.delete(id);}const a=voiceAudioEls.get(id);if(a){a.srcObject=null;a.remove();voiceAudioEls.delete(id);}voicePendingIce.delete(id);if(notify)voiceSend({type:'presence',muted:voiceMuted});}
+async function joinVoice(){
+ const endpoint=voiceConfig.signalingUrl;
+ if(!endpoint){voiceSetStatus('O serviço de sinalização ainda não foi configurado. A interface está pronta, mas a sala ainda não conecta participantes reais.');return;}
+ const name=$('displayName').value.trim(),room=$('roomName').value.trim();
+ if(!name||!room){voiceSetStatus('Informe seu nome e o nome da sala.');return;}
+ $('joinVoiceBtn').disabled=true;
+ try{
+  localMic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  voiceMuted=false;localMic.getAudioTracks().forEach(t=>t.enabled=true);
+  voiceSocket=new WebSocket(endpoint);
+  voiceSocket.onopen=()=>voiceSend({type:'join',room,name});
+  voiceSocket.onmessage=async ev=>{const msg=JSON.parse(ev.data);
+   if(msg.type==='joined'){voiceId=msg.id;$('voiceBadge').textContent='NA SALA';$('voiceBadge').style.color='var(--green)';$('muteVoiceBtn').disabled=false;$('leaveVoiceBtn').disabled=false;$('joinVoiceBtn').disabled=true;voiceRender((msg.peers||[]));for(const p of(msg.peers||[]))await voiceOffer(p);voiceSetStatus('Conectado à sala "'+room+'". Seu microfone está ativo.');}
+   if(msg.type==='peer-joined'){const current=Array.from(voicePeers.values()).map(x=>({name:x.name,muted:x.muted}));voiceSetStatus((msg.name||'Alguém')+' entrou na sala.');}
+   if(msg.type==='signal')await voiceSignal(msg.from,msg.data,msg.name);
+   if(msg.type==='peer-left'){voiceDropPeer(msg.id);voiceSetStatus((msg.name||'Um participante')+' saiu da sala.');}
+   if(msg.type==='presence'){const p=voicePeers.get(msg.id);if(p)p.muted=!!msg.muted;}
+   if(msg.type==='error'){voiceSetStatus('Erro da sala: '+msg.message);leaveVoice();}
+  };
+  voiceSocket.onerror=()=>voiceSetStatus('Não foi possível conectar ao serviço de voz.');
+  voiceSocket.onclose=()=>{if(localMic)leaveVoice(false);};
+ }catch(err){voiceSetStatus(err.name==='NotAllowedError'?'Permita o acesso ao microfone para entrar.':'Falha ao acessar o microfone: '+err.message);$('joinVoiceBtn').disabled=false;if(localMic){localMic.getTracks().forEach(t=>t.stop());localMic=null;}}
+}
+function toggleVoiceMute(){if(!localMic)return;voiceMuted=!voiceMuted;localMic.getAudioTracks().forEach(t=>t.enabled=!voiceMuted);$('muteVoiceBtn').textContent=voiceMuted?'🎙 Ativar microfone':'🎙 Mutar microfone';$('muteVoiceBtn').classList.toggle('muted',voiceMuted);voiceSetStatus(voiceMuted?'Seu microfone está mutado.':'Seu microfone está ativo.');voiceSend({type:'presence',muted:voiceMuted});voiceRender(Array.from(voicePeers.entries()).map(([id,p])=>({id,name:p.name,muted:p.muted})));}
+function leaveVoice(closeSocket=true){for(const id of Array.from(voicePeers.keys()))voiceDropPeer(id,false);if(localMic){localMic.getTracks().forEach(t=>t.stop());localMic=null;}if(closeSocket&&voiceSocket){voiceSocket.onclose=null;voiceSocket.close();}voiceSocket=null;voiceId=null;voiceMuted=false;$('voiceBadge').textContent='DESCONECTADO';$('voiceBadge').style.color='';$('joinVoiceBtn').disabled=false;$('muteVoiceBtn').disabled=true;$('muteVoiceBtn').textContent='🎙 Mutar microfone';$('muteVoiceBtn').classList.remove('muted');$('leaveVoiceBtn').disabled=true;voiceRender([]);voiceSetStatus('Você saiu da sala.');}
+$('joinVoiceBtn').addEventListener('click',joinVoice);$('muteVoiceBtn').addEventListener('click',toggleVoiceMute);$('leaveVoiceBtn').addEventListener('click',()=>leaveVoice());
+
 </script></body></html>
