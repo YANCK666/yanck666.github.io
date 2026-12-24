@@ -29,6 +29,14 @@ footer{text-align:center;color:#777482;font-size:12px;margin-top:30px}
 <header><div class="brand"><span class="mark"></span> PRISMA</div><div class="tag">CAPTURE · CREATE · SHARE</div></header>
 <main>
 <section class="intro"><div><div class="eyebrow">Estúdio audiovisual</div><h1>Seu espaço de criação.</h1><p>Capture sua tela, registre ideias e prepare seus vídeos em um só lugar.</p></div><div class="status" id="supportStatus">Verificando recursos…</div></section>
+<section class="card voice-card"><div class="cardhead"><strong>04 / Sala de voz</strong><span class="tag" id="voiceBadge">DESCONECTADO</span></div><div class="cardbody">
+<p>Entre em uma sala para conversar por voz com os demais participantes. O microfone fica sob seu controle.</p>
+<div class="voice-fields"><input id="displayName" maxlength="32" placeholder="Seu nome" autocomplete="name"><input id="roomName" maxlength="48" placeholder="Nome da sala" value="sala-prisma"></div>
+<div class="voice-controls"><button class="primary" id="joinVoiceBtn">Entrar na sala</button><button id="muteVoiceBtn" disabled>🎙 Mutar microfone</button><button class="danger" id="leaveVoiceBtn" disabled>Sair da sala</button></div>
+<div class="voice-state" id="voiceStatus">Aguardando conexão com o serviço de voz.</div>
+<div class="people" id="participants"><div class="hint">Nenhum participante conectado.</div></div>
+</div></section>
+
 <div class="workspace">
 <section class="card"><div class="cardhead"><strong>01 / Captura de tela</strong><span class="tag">PRÉ-VISUALIZAÇÃO</span></div>
 <div class="preview"><div class="placeholder" id="placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><b>Nenhuma tela selecionada</b><span class="tag">Inicie uma captura para visualizar aqui</span></div><video id="screenPreview" autoplay muted playsinline></video><span class="live" id="liveBadge">● AO VIVO</span></div>
@@ -37,19 +45,11 @@ footer{text-align:center;color:#777482;font-size:12px;margin-top:30px}
 <section class="card"><div class="cardhead"><strong>02 / Ferramentas</strong></div><div class="cardbody">
 <div class="tool"><div class="ico">▣</div><div><b>Compartilhamento</b><small>Selecione monitor, janela ou aba do navegador.</small></div></div>
 <div class="tool"><div class="ico">●</div><div><b>Gravação</b><small>Registre a captura e salve o arquivo no dispositivo.</small></div></div>
-<div class="tool"><div class="ico">✂</div><div><b>Edição</b><small>Área inicial do editor local. A linha do tempo avançada será implementada na próxima etapa.</small></div></div>
+<div class="tool"><div class="ico">✂</div><div><b>Edição</b><small>Corte um trecho do vídeo, pré-visualize e exporte em WebM.</small></div></div>
 <div class="tool"><div class="ico">⇩</div><div><b>Exportação</b><small>Baixe suas gravações sem enviá-las a um servidor.</small></div></div>
 </div></section>
 <section class="card"><div class="cardhead"><strong>03 / Abrir vídeo para edição</strong></div><div class="cardbody"><label class="drop filelabel" for="videoFile">＋ Escolher um vídeo do computador<input id="videoFile" type="file" accept="video/*"></label><video id="editPreview" controls></video><div id="fileInfo" class="hint">O arquivo permanece no seu dispositivo.</div><div class="timeline"><span class="tag">LINHA DO TEMPO · CORTE</span><div class="track"></div><div class="voice-fields" style="margin-top:14px"><label class="hint">Início (segundos)<input id="trimStart" type="number" min="0" step="0.1" value="0" style="display:block;width:100%;margin-top:5px;background:#111117;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px"></label><label class="hint">Fim (segundos)<input id="trimEnd" type="number" min="0" step="0.1" value="0" style="display:block;width:100%;margin-top:5px;background:#111117;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px"></label></div><div class="actions"><button id="previewCutBtn" disabled>▶ Pré-visualizar trecho</button><button class="primary" id="exportCutBtn" disabled>⇩ Exportar trecho</button><button id="resetCutBtn" disabled>Redefinir corte</button></div><span id="editStatus" class="hint">Escolha um vídeo para habilitar o corte.</span><p class="hint">O trecho selecionado é reproduzido e exportado em tempo real no navegador. Mantenha esta aba aberta até o download terminar.</p></div></div></section>
 </aside></div>
-
-<section class="card voice-card"><div class="cardhead"><strong>04 / Sala de voz</strong><span class="tag" id="voiceBadge">DESCONECTADO</span></div><div class="cardbody">
-<p>Entre em uma sala para conversar por voz com os demais participantes. O microfone fica sob seu controle.</p>
-<div class="voice-fields"><input id="displayName" maxlength="32" placeholder="Seu nome" autocomplete="name"><input id="roomName" maxlength="48" placeholder="Nome da sala" value="sala-prisma"></div>
-<div class="voice-controls"><button class="primary" id="joinVoiceBtn">Entrar na sala</button><button id="muteVoiceBtn" disabled>🎙 Mutar microfone</button><button class="danger" id="leaveVoiceBtn" disabled>Sair da sala</button></div>
-<div class="voice-state" id="voiceStatus">Aguardando conexão com o serviço de voz.</div>
-<div class="people" id="participants"><div class="hint">Nenhum participante conectado.</div></div>
-</div></section>
 
 <footer>PRISMA · Protótipo inicial · Processamento local no navegador</footer>
 </main>
@@ -72,7 +72,7 @@ let editObjectUrl=null,editPreviewStop=null,editExportRecorder=null,editExportSt
 const editVideo=$('editPreview');
 const editStatus=$('editStatus');
 function editSetStatus(message){editStatus.textContent=message;}
-function editBounds(){const duration=editVideo.duration||0;const start=Math.max(0,Number($('trimStart').value)||0);const end=Math.min(duration,Number($('trimEnd').value)||duration);return {start,end,duration};}
+function editBounds(){const duration=editVideo.duration||0;const rawStart=$('trimStart').value,rawEnd=$('trimEnd').value;const start=Math.max(0,rawStart===''?0:Number(rawStart));const end=Math.min(duration,rawEnd===''?duration:Number(rawEnd));return {start,end,duration};}
 function editValidate(){const {start,end,duration}=editBounds();const valid=!!editObjectUrl&&Number.isFinite(duration)&&duration>0&&start>=0&&end>start&&end<=duration; $('previewCutBtn').disabled=!valid;$('exportCutBtn').disabled=!valid||!editVideo.captureStream||!window.MediaRecorder;$('resetCutBtn').disabled=!editObjectUrl;return valid;}
 function editStopPreview(){if(editPreviewStop!==null){editVideo.removeEventListener('timeupdate',editPreviewStop);editPreviewStop=null;}}
 function editPreviewCut(){if(!editValidate())return;const {start,end}=editBounds();editStopPreview();editPreviewStop=()=>{if(editVideo.currentTime>=end){editVideo.pause();editStopPreview();editSetStatus('Pré-visualização do trecho concluída.');}};editVideo.addEventListener('timeupdate',editPreviewStop);editVideo.currentTime=start;editVideo.play().then(()=>editSetStatus('Pré-visualizando o trecho selecionado…')).catch(err=>editSetStatus('Não foi possível reproduzir: '+err.message));}
