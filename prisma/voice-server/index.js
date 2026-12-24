@@ -7,7 +7,7 @@ const clients = new Map();
 const MAX_ROOM_SIZE = 8;
 
 function send(ws, payload) {
-  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(payload));
+  if (ws.readyState === 1) ws.send(JSON.stringify(payload));
 }
 function broadcast(room, payload, exceptId) {
   for (const [id, client] of clients) {
