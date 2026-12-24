@@ -130,7 +130,9 @@ async function joinVoice(){
  try{
   localMic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   voiceMuted=false;localMic.getAudioTracks().forEach(t=>t.enabled=true);
-  voiceSocket=new WebSocket(endpoint);
+  const socketUrl=new URL(endpoint,window.location.href);
+  socketUrl.searchParams.set('room',room);
+  voiceSocket=new WebSocket(socketUrl.toString());
   voiceSocket.onopen=()=>voiceSend({type:'join',room,name});
   voiceSocket.onmessage=async ev=>{const msg=JSON.parse(ev.data);
    if(msg.type==='joined'){voiceId=msg.id;$('voiceBadge').textContent='NA SALA';$('voiceBadge').style.color='var(--green)';$('muteVoiceBtn').disabled=false;$('leaveVoiceBtn').disabled=false;$('joinVoiceBtn').disabled=true;voiceRoster.clear();for(const p of(msg.peers||[]))voiceRoster.set(p.id,p);voiceRender();for(const p of(msg.peers||[]))await voiceOffer(p);voiceSetStatus('Conectado à sala "'+room+'". Seu microfone está ativo.');}
@@ -140,8 +142,8 @@ async function joinVoice(){
    if(msg.type==='presence'){const p=voiceRoster.get(msg.id);if(p)p.muted=!!msg.muted;const peer=voicePeers.get(msg.id);if(peer)peer.muted=!!msg.muted;voiceRender();}
    if(msg.type==='error'){voiceSetStatus('Erro da sala: '+msg.message);leaveVoice();}
   };
-  voiceSocket.onerror=()=>voiceSetStatus('Não foi possível conectar ao serviço de voz.');
-  voiceSocket.onclose=()=>{if(localMic)leaveVoice(false);};
+  voiceSocket.onerror=()=>voiceSetStatus('Não foi possível conectar ao serviço de voz. Verifique o servidor e tente novamente.');
+  voiceSocket.onclose=()=>{if(localMic||voiceId){leaveVoice(false);voiceSetStatus('Conexão encerrada. Você saiu da sala; pode tentar entrar novamente.');}else{$('joinVoiceBtn').disabled=false;}};
  }catch(err){voiceSetStatus(err.name==='NotAllowedError'?'Permita o acesso ao microfone para entrar.':'Falha ao acessar o microfone: '+err.message);$('joinVoiceBtn').disabled=false;if(localMic){localMic.getTracks().forEach(t=>t.stop());localMic=null;}}
 }
 function toggleVoiceMute(){if(!localMic)return;voiceMuted=!voiceMuted;localMic.getAudioTracks().forEach(t=>t.enabled=!voiceMuted);$('muteVoiceBtn').textContent=voiceMuted?'🎙 Ativar microfone':'🎙 Mutar microfone';$('muteVoiceBtn').classList.toggle('muted',voiceMuted);voiceSetStatus(voiceMuted?'Seu microfone está mutado.':'Seu microfone está ativo.');voiceSend({type:'presence',muted:voiceMuted});voiceRender(Array.from(voicePeers.entries()).map(([id,p])=>({id,name:p.name,muted:p.muted})));}
